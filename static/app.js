@@ -243,7 +243,7 @@
   // Rendering: Header & Strip
   function renderSession(session) {
     if (!session) return;
-    $("#session-time").textContent = session.ist_short;
+    $("#session-time").textContent = formatISTNow();
     const dot = $("#session-dot");
     dot.className = `session-dot ${session.status}`;
     $("#session-chip").title = `${session.ist_time} — ${session.label}`;
@@ -372,7 +372,7 @@
       const aScore = Math.abs(a.conviction - 50) + (newsTickers.has(a.ticker) ? 14 : 0);
       const bScore = Math.abs(b.conviction - 50) + (newsTickers.has(b.ticker) ? 14 : 0);
       return bScore - aScore;
-    }).slice(0, 9);
+    }).slice(0, 6);
 
     if (!prioritized.length) {
       $("#simple-stock-cards").innerHTML = `<div class="panel muted">Loading stock signals...</div>`;
@@ -382,7 +382,7 @@
     $("#simple-stock-cards").innerHTML = prioritized.map((s) => {
       const isBull = s.bias.includes("Bull");
       const isBear = s.bias.includes("Bear");
-      const dirText = isBull ? "UP · BUY SETUP" : (isBear ? "DOWN · SELL SETUP" : "WAIT · BREAKOUT");
+      const dirText = isBull ? "BUY CALL" : (isBear ? "SELL CALL" : "WAIT");
       const dirCls = isBull ? "tag-bull" : (isBear ? "tag-bear" : "tag-warn");
       const plan = isBear ? s.bear_plan : s.bull_plan;
       const entryText = isBear ? "Sell Below" : "Buy Above";
@@ -396,7 +396,7 @@
               <strong class="mono" style="font-size:15px;">${esc(s.ticker)}</strong>
               ${hasNews ? `<span class="tag tag-accent" style="font-size:10px;padding:1px 6px;">IN NEWS</span>` : ""}
             </div>
-            <div class="dim" style="font-size:11.5px;">${esc(s.name)} · ${esc(s.sector)}</div>
+            <div class="dim" style="font-size:11.5px;">${esc(s.name)}</div>
           </div>
           <div style="text-align:right;">
             <div class="mono" style="font-size:16px;font-weight:700;" data-live-price="${esc(s.symbol)}">${fmtINR(s.price)}</div>
@@ -406,7 +406,7 @@
 
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span class="tag ${dirCls}">${dirText}</span>
-          <span class="mono muted" style="font-size:11.5px;">Confidence ${s.conviction}% · R:R 1:${plan.rr}</span>
+          <span class="mono muted" style="font-size:11.5px;">Confidence ${s.conviction}%</span>
         </div>
 
         <div class="signal-levels">
@@ -415,7 +415,7 @@
             <div class="sig-lvl-val ${isBear ? "bear" : "bull"}">${fmtINR(plan.entry)}</div>
           </div>
           <div>
-            <div class="sig-lvl-label">Exit Target</div>
+            <div class="sig-lvl-label">Target</div>
             <div class="sig-lvl-val">${fmtINR(plan.t1)}</div>
           </div>
           <div>
@@ -433,6 +433,16 @@
     });
   }
 
+  function formatISTNow() {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(new Date()) + " IST";
+  }
+
   function applyLiveTicks(payload) {
     if (!payload || !payload.ticks) return;
     if (payload.session) renderSession(payload.session);
@@ -446,6 +456,8 @@
         el.className = `mono ${chgClass(q.change_pct)}`;
       });
     });
+    const foot = $("#footer-updated");
+    if (foot) foot.textContent = `Live tick: ${formatISTNow()}`;
   }
 
   // Rendering: Morning Brief
@@ -1799,10 +1811,16 @@
       if (streamBadge) {
         streamBadge.className = `live-pill ${livePollEnabled ? "" : "paused"}`;
         streamBadge.innerHTML = livePollEnabled
-          ? `<span class="live-dot"></span> Streaming Live (2.5s)`
+          ? `<span class="live-dot"></span> Live Stream (1.5s)`
           : `<span class="live-dot"></span> Stream Paused`;
       }
     };
+
+    // Exact-second live IST clock in header (zero lag)
+    $("#session-time").textContent = formatISTNow();
+    setInterval(() => {
+      $("#session-time").textContent = formatISTNow();
+    }, 1000);
 
     const getWatchedSymbols = () => {
       const syms = new Set(["^NSEI", "^NSEBANK", "^INDIAVIX", "RELIANCE.NS", "TMPV.NS", "HDFCBANK.NS", "INFY.NS", "TCS.NS", "SBIN.NS"]);

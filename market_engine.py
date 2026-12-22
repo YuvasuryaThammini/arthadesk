@@ -777,7 +777,7 @@ def _compute_global_cue_score(indices: list[dict[str, Any]], macro: list[dict[st
 
 def get_morning_brief() -> dict[str, Any]:
     """Fetch all global, macro, and sector benchmarks for the daily morning dashboard."""
-    cached = _cache_get("morning_brief", ttl=25)
+    cached = _cache_get("morning_brief", ttl=10)
     if cached:
         cached["session"] = get_market_session_ist()
         return cached

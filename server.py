@@ -49,7 +49,7 @@ def api_groww_status() -> dict[str, Any]:
 @app.get("/api/brief")
 def api_brief(response: Response) -> dict[str, Any]:
     if response is not None:
-        response.headers["Cache-Control"] = "public, s-maxage=20, stale-while-revalidate=40"
+        response.headers["Cache-Control"] = "public, s-maxage=5, stale-while-revalidate=15"
     brief = market_engine.get_morning_brief()
     news = news_engine.get_market_news()
     brief["news_summary"] = news["sentiment_summary"]
@@ -133,7 +133,7 @@ async def api_stream_ticks(
                 "ticks": ticks,
             }
             yield f"data: {json.dumps(payload)}\n\n"
-            await asyncio.sleep(2.5)
+            await asyncio.sleep(1.5)
 
     return StreamingResponse(
         event_gen(),
