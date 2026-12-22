@@ -102,6 +102,98 @@ NSE_UNIVERSE: list[dict[str, Any]] = [
     {"symbol": "ADANIENT.NS", "ticker": "ADANIENT", "name": "Adani Enterprises", "sector": "Metals", "lot": 300},
 ]
 
+COMPANY_ALIASES: dict[str, str] = {
+    "NIFTY": "^NSEI",
+    "NIFTY 50": "^NSEI",
+    "NIFTY50": "^NSEI",
+    "BANKNIFTY": "^NSEBANK",
+    "BANK NIFTY": "^NSEBANK",
+    "NIFTYBANK": "^NSEBANK",
+    "SENSEX": "^BSESN",
+    "TATA MOTORS": "TMPV.NS",
+    "TATAMOTORS": "TMPV.NS",
+    "TATA MOTOR": "TMPV.NS",
+    "RELIANCE": "RELIANCE.NS",
+    "RELIANCE INDUSTRIES": "RELIANCE.NS",
+    "RIL": "RELIANCE.NS",
+    "HDFC": "HDFCBANK.NS",
+    "HDFC BANK": "HDFCBANK.NS",
+    "ICICI": "ICICIBANK.NS",
+    "ICICI BANK": "ICICIBANK.NS",
+    "SBI": "SBIN.NS",
+    "STATE BANK": "SBIN.NS",
+    "STATE BANK OF INDIA": "SBIN.NS",
+    "INFOSYS": "INFY.NS",
+    "AIRTEL": "BHARTIARTL.NS",
+    "BHARTI AIRTEL": "BHARTIARTL.NS",
+    "MARUTI": "MARUTI.NS",
+    "MARUTI SUZUKI": "MARUTI.NS",
+    "MAHINDRA": "M&M.NS",
+    "L&T": "LT.NS",
+    "LARSEN": "LT.NS",
+    "HUL": "HINDUNILVR.NS",
+    "HINDUSTAN UNILEVER": "HINDUNILVR.NS",
+    "ASIAN PAINTS": "ASIANPAINT.NS",
+    "BAJAJ FINANCE": "BAJFINANCE.NS",
+    "SUN PHARMA": "SUNPHARMA.NS",
+    "TATA STEEL": "TATASTEEL.NS",
+    "COAL INDIA": "COALINDIA.NS",
+    "ADANI": "ADANIENT.NS",
+    "ADANI ENTERPRISES": "ADANIENT.NS",
+    "ZOMATO": "ETERNAL.NS",
+    "ETERNAL": "ETERNAL.NS",
+    "INDIGO": "INDIGO.NS",
+}
+
+
+def resolve_nse_symbol(query: str) -> str:
+    raw = query.strip().upper()
+    if raw in COMPANY_ALIASES:
+        return COMPANY_ALIASES[raw]
+    for item in NSE_UNIVERSE:
+        if raw == item["ticker"] or raw in item["name"].upper():
+            return item["symbol"]
+    if raw.startswith("^") or raw.endswith(".NS") or raw.endswith(".BO"):
+        return raw
+    return f"{raw.replace(' ', '')}.NS"
+
+
+def fetch_live_ticks(symbols: list[str]) -> dict[str, dict[str, Any]]:
+    """Fetch near-real-time LTP and day % change for a list of symbols in parallel."""
+    clean = [s.strip() for s in symbols if s.strip()][:20]
+    if not clean:
+        return {}
+
+    def _one(sym: str) -> tuple[str, dict[str, Any] | None]:
+        encoded = urllib.parse.quote(sym)
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?interval=1m&range=1d&includePrePost=false"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            res = (raw.get("chart") or {}).get("result")
+            if not res:
+                return sym, None
+            m = res[0].get("meta") or {}
+            price = m.get("regularMarketPrice")
+            prev = m.get("chartPreviousClose") or m.get("previousClose")
+            if price is None:
+                return sym, None
+            price_f = round(float(price), 2)
+            prev_f = float(prev) if prev else price_f
+            chg = round(price_f - prev_f, 2)
+            pct = round((chg / prev_f) * 100.0, 2) if prev_f else 0.0
+            return sym, {"price": price_f, "change": chg, "change_pct": pct}
+        except Exception:
+            return sym, None
+
+    out: dict[str, dict[str, Any]] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(clean))) as ex:
+        for sym, val in ex.map(_one, clean):
+            if val is not None:
+                out[sym] = val
+    return out
+
 INDEX_OPTIONS_SPECS: dict[str, dict[str, Any]] = {
     "NIFTY": {"symbol": "^NSEI", "label": "NIFTY 50", "lot": 75, "step": 50, "expiry_weekday": 1},  # Tuesday/Thursday configurable
     "BANKNIFTY": {"symbol": "^NSEBANK", "label": "BANK NIFTY", "lot": 30, "step": 100, "expiry_weekday": 1},

@@ -23,11 +23,12 @@
       </div>
 
       <nav class="nav-tabs" role="tablist" aria-label="Primary Workspace">
-        <button class="nav-tab active" data-tab="brief" role="tab" aria-selected="true" id="tab-brief">Morning Brief</button>
-        <button class="nav-tab" data-tab="screener" role="tab" aria-selected="false" id="tab-screener">Intraday Screener</button>
-        <button class="nav-tab" data-tab="options" role="tab" aria-selected="false" id="tab-options">Options Desk</button>
-        <button class="nav-tab" data-tab="news" role="tab" aria-selected="false" id="tab-news">Global &amp; India News</button>
-        <button class="nav-tab" data-tab="risk" role="tab" aria-selected="false" id="tab-risk">Risk Desk &amp; Journal</button>
+        <button class="nav-tab active" data-tab="simple" role="tab" aria-selected="true" id="tab-simple">Today's Signals</button>
+        <button class="nav-tab" data-tab="brief" role="tab" aria-selected="false" id="tab-brief">Global Brief</button>
+        <button class="nav-tab" data-tab="screener" role="tab" aria-selected="false" id="tab-screener">All Stocks</button>
+        <button class="nav-tab" data-tab="options" role="tab" aria-selected="false" id="tab-options">Options</button>
+        <button class="nav-tab" data-tab="news" role="tab" aria-selected="false" id="tab-news">News</button>
+        <button class="nav-tab" data-tab="risk" role="tab" aria-selected="false" id="tab-risk">Risk &amp; Journal</button>
       </nav>
 
       <div class="topbar-right">
@@ -35,7 +36,7 @@
           <span class="session-dot" id="session-dot"></span>
           <span id="session-time" class="mono">--:-- IST</span>
         </div>
-        <button class="icon-btn" id="btn-live-poll" title="Toggle 30-second live auto-refresh">Live 30s: ON</button>
+        <button class="icon-btn" id="btn-live-poll" title="Toggle 2.5s live price stream">Live: ON</button>
         <button class="icon-btn" id="btn-refresh" title="Refresh Live Data">Refresh</button>
         <button class="icon-btn" id="btn-settings" title="Desk Settings &amp; Broker Integrations">Desk</button>
         <button class="icon-btn" id="btn-theme" title="Toggle Dark / Light Theme">Light</button>
@@ -50,11 +51,44 @@
   </div>
 
   <main class="container">
-    <!-- TAB 1: MORNING BRIEF -->
-    <section id="view-brief" class="view active" aria-labelledby="brief-heading">
+    <!-- TAB 0 (DEFAULT): SIMPLE TODAY'S SIGNALS -->
+    <section id="view-simple" class="view active" aria-labelledby="simple-heading">
       <div class="section-head">
         <div>
-          <h1 id="brief-heading" class="section-title">Pre-Market Morning Brief</h1>
+          <h1 id="simple-heading" class="section-title">Today's Intraday Trade Signals (09:15 AM – 03:30 PM IST)</h1>
+          <p class="section-desc" id="simple-subtitle">Simple, live-streaming trade levels combining global markets, Indian news, and intraday charts.</p>
+        </div>
+        <form id="simple-search-form" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" class="input" id="simple-search-input" placeholder="Search stock (e.g. Tata Motors, Reliance, Nifty)..." style="width:290px;" />
+          <button type="submit" class="btn btn-primary btn-sm">Check Stock</button>
+        </form>
+      </div>
+
+      <div class="panel mb-16" id="simple-market-banner">
+        <div class="skeleton" style="min-height:64px;"></div>
+      </div>
+
+      <div class="grid-2 mb-20" id="simple-index-cards">
+        <div class="panel skeleton" style="min-height:175px;"></div>
+        <div class="panel skeleton" style="min-height:175px;"></div>
+      </div>
+
+      <div class="sub-head">
+        <span>Top Intraday Stock Ideas Today (Click any card for Live 5m Chart &amp; News)</span>
+        <span class="live-pill" id="simple-stream-badge"><span class="live-dot"></span> Streaming Live</span>
+      </div>
+      <div class="signals-grid" id="simple-stock-cards">
+        <div class="panel skeleton" style="min-height:180px;"></div>
+        <div class="panel skeleton" style="min-height:180px;"></div>
+        <div class="panel skeleton" style="min-height:180px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 1: GLOBAL BRIEF -->
+    <section id="view-brief" class="view" aria-labelledby="brief-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="brief-heading" class="section-title">Global-to-India Pre-Market Brief</h2>
           <p class="section-desc" id="brief-subtitle">Live global cues, macro impact translation, India VIX regime, and intraday index triggers.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">

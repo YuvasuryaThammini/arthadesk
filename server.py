@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import pathlib
+import time
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -101,6 +104,48 @@ def api_screener(response: Response) -> dict[str, Any]:
     }
 
 
+@app.get("/api/ticks")
+def api_ticks(
+    response: Response,
+    symbols: str = Query(default="^NSEI,^NSEBANK,^INDIAVIX,RELIANCE.NS,TMPV.NS,HDFCBANK.NS,INFY.NS,TCS.NS,SBIN.NS"),
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    sym_list = [s.strip() for s in symbols.split(",") if s.strip()]
+    return {
+        "ts": int(time.time()),
+        "session": market_engine.get_market_session_ist(),
+        "ticks": market_engine.fetch_live_ticks(sym_list),
+    }
+
+
+@app.get("/api/stream/ticks")
+async def api_stream_ticks(
+    symbols: str = Query(default="^NSEI,^NSEBANK,^INDIAVIX,RELIANCE.NS,TMPV.NS,HDFCBANK.NS,INFY.NS,TCS.NS,SBIN.NS"),
+) -> StreamingResponse:
+    sym_list = [s.strip() for s in symbols.split(",") if s.strip()]
+
+    async def event_gen():
+        for _ in range(180):  # ~7.5 minutes per stream before clean reconnect
+            ticks = await asyncio.to_thread(market_engine.fetch_live_ticks, sym_list)
+            payload = {
+                "ts": int(time.time()),
+                "session": market_engine.get_market_session_ist(),
+                "ticks": ticks,
+            }
+            yield f"data: {json.dumps(payload)}\n\n"
+            await asyncio.sleep(2.5)
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @app.get("/api/stock/{symbol}")
 def api_stock(symbol: str, response: Response) -> dict[str, Any]:
     if response is not None:
@@ -108,16 +153,7 @@ def api_stock(symbol: str, response: Response) -> dict[str, Any]:
     raw = symbol.strip().upper()
     if not raw:
         raise HTTPException(status_code=400, detail="Symbol required")
-    if raw in ("NIFTY", "NIFTY50"):
-        yf_sym = "^NSEI"
-    elif raw in ("BANKNIFTY", "NIFTYBANK"):
-        yf_sym = "^NSEBANK"
-    elif raw == "SENSEX":
-        yf_sym = "^BSESN"
-    elif raw.startswith("^") or raw.endswith(".NS") or raw.endswith(".BO"):
-        yf_sym = raw
-    else:
-        yf_sym = f"{raw}.NS"
+    yf_sym = market_engine.resolve_nse_symbol(raw)
 
     news = news_engine.get_market_news()
     ticker_key = yf_sym.replace(".NS", "").replace(".BO", "")
@@ -129,7 +165,7 @@ def api_stock(symbol: str, response: Response) -> dict[str, Any]:
         include_intraday=True,
     )
     if not data:
-        raise HTTPException(status_code=404, detail=f"Could not fetch NSE/BSE data for '{raw}'. Verify the ticker symbol.")
+        raise HTTPException(status_code=404, detail=f"Could not fetch NSE/BSE data for '{raw}'. Try an NSE symbol like RELIANCE, TMPV (Tata Motors), or INFY.")
     # Attach related headlines
     related = [
         a for a in news.get("articles", [])
