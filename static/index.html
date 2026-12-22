@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArthaDesk — Indian Market Pre-Market &amp; Intraday Research Assistant</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1824'/%3E%3Ctext x='16' y='21' font-family='monospace' font-weight='700' font-size='14' fill='%2338bdf8' text-anchor='middle'%3EAD%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Real-time global &amp; Indian market pre-market research desk with NSE intraday levels, CPR pivots, Black-Scholes options risk calculator, RSS news sentiment, and SEBI-discipline risk tools." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">AD</div>
+        <div>
+          <span class="brand-title">ArthaDesk</span>
+          <span class="brand-sub">NSE / BSE Research Desk</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Primary Workspace">
+        <button class="nav-tab active" data-tab="brief" role="tab" aria-selected="true" id="tab-brief">Morning Brief</button>
+        <button class="nav-tab" data-tab="screener" role="tab" aria-selected="false" id="tab-screener">Intraday Screener</button>
+        <button class="nav-tab" data-tab="options" role="tab" aria-selected="false" id="tab-options">Options Desk</button>
+        <button class="nav-tab" data-tab="news" role="tab" aria-selected="false" id="tab-news">Global &amp; India News</button>
+        <button class="nav-tab" data-tab="risk" role="tab" aria-selected="false" id="tab-risk">Risk Desk &amp; Journal</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="session-chip" id="session-chip" title="Indian Standard Time Market Status">
+          <span class="session-dot" id="session-dot"></span>
+          <span id="session-time" class="mono">--:-- IST</span>
+        </div>
+        <button class="icon-btn" id="btn-refresh" title="Refresh Live Data">Refresh</button>
+        <button class="icon-btn" id="btn-settings" title="Desk Settings &amp; Broker Integrations">Desk</button>
+        <button class="icon-btn" id="btn-theme" title="Toggle Dark / Light Theme">Light</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="ticker-strip" aria-label="Live Global and Indian Benchmark Tape">
+    <div class="ticker-strip-inner" id="ticker-strip">
+      <span class="strip-item muted">Loading live Indian &amp; global benchmarks...</span>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- TAB 1: MORNING BRIEF -->
+    <section id="view-brief" class="view active" aria-labelledby="brief-heading">
+      <div class="section-head">
+        <div>
+          <h1 id="brief-heading" class="section-title">Pre-Market Morning Brief</h1>
+          <p class="section-desc" id="brief-subtitle">Live global cues, macro impact translation, India VIX regime, and intraday index triggers.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btn-copy-brief">Copy Brief Summary</button>
+          <button class="btn btn-primary btn-sm" data-goto="screener">Open Stock Screener</button>
+        </div>
+      </div>
+
+      <div class="hero-grid" id="brief-hero">
+        <div class="panel skeleton" style="min-height:190px"></div>
+        <div class="panel skeleton" style="min-height:190px"></div>
+        <div class="panel skeleton" style="min-height:190px"></div>
+      </div>
+
+      <div class="grid-2 mb-20">
+        <div class="panel">
+          <div class="sub-head">
+            <span>Global &amp; Indian Indices</span>
+            <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">20-day trend sparklines</span>
+          </div>
+          <div class="market-grid" id="global-indices-grid"></div>
+        </div>
+
+        <div class="panel">
+          <div class="sub-head">
+            <span>Macro &amp; Commodities</span>
+            <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">Cross-asset drivers</span>
+          </div>
+          <div id="macro-list" class="stack" style="gap:8px"></div>
+        </div>
+      </div>
+
+      <div class="panel mb-20">
+        <div class="sub-head">
+          <span>Global-to-India Sector Impact Matrix</span>
+          <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">Live rule-based cue translation</span>
+        </div>
+        <div class="table-wrap" style="border:none;">
+          <table id="sector-impact-table">
+            <thead>
+              <tr>
+                <th>Sector</th>
+                <th>Primary Overnight Driver</th>
+                <th>Cue</th>
+                <th>Key NSE Watchlist</th>
+                <th>Research Note</th>
+              </tr>
+            </thead>
+            <tbody id="sector-impact-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="sub-head">
+            <span>NSE Sector Performance</span>
+            <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">Latest session %</span>
+          </div>
+          <div id="nse-sectors-list" class="stack" style="gap:8px"></div>
+        </div>
+
+        <div class="panel">
+          <div class="sub-head">
+            <span>Key Overnight Headlines</span>
+            <button class="btn btn-sm" data-goto="news" style="padding:2px 8px;font-size:11px;">All News</button>
+          </div>
+          <div id="brief-headlines" class="stack" style="gap:10px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INTRADAY SCREENER -->
+    <section id="view-screener" class="view" aria-labelledby="screener-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="screener-heading" class="section-title">Intraday Stock Research &amp; Scenario Screener</h2>
+          <p class="section-desc">Live technical levels (CPR, Pivots, EMA, RSI, ATR) blended with global sector cues and news sentiment. Click any stock for full chart &amp; conditional trade plan.</p>
+        </div>
+        <form id="custom-stock-form" style="display:flex; gap:8px;">
+          <input type="text" class="input mono" id="custom-stock-input" placeholder="NSE symbol (e.g. ZOMATO)" style="width:240px;" />
+          <button type="submit" class="btn btn-primary btn-sm">Analyze</button>
+        </form>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="input" id="screener-search" placeholder="Filter ticker or sector..." style="min-width:230px;" />
+        <div class="chip-group" id="bias-filters">
+          <button class="chip active" data-bias="ALL">All Setups</button>
+          <button class="chip" data-bias="Bullish Bias">Bullish Bias</button>
+          <button class="chip" data-bias="Bearish Bias">Bearish Bias</button>
+          <button class="chip" data-bias="Neutral / Two-Way">Neutral / Range</button>
+          <button class="chip" data-bias="NARROW_CPR">Narrow CPR (Breakout)</button>
+        </div>
+        <select class="select" id="sector-filter" aria-label="Filter by sector">
+          <option value="ALL">All Sectors</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table id="screener-table">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="ticker">Stock</th>
+              <th>Sector</th>
+              <th class="num sortable" data-sort="price">LTP (₹)</th>
+              <th class="num sortable" data-sort="change_pct">Chg %</th>
+              <th class="num sortable" data-sort="rsi">RSI</th>
+              <th class="num sortable" data-sort="rvol">RVOL</th>
+              <th>CPR Character</th>
+              <th>Conditional Bias</th>
+              <th class="num sortable" data-sort="conviction">Score</th>
+              <th class="num">Bull Trigger</th>
+              <th class="num">Bear Trigger</th>
+            </tr>
+          </thead>
+          <tbody id="screener-body">
+            <tr><td colspan="11" class="muted" style="text-align:center;padding:28px;">Loading live NSE F&amp;O universe...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="dim mt-12" style="font-size:12px;">
+        Levels are objective rule-based scenarios derived from prior-day OHLC, CPR, Classic Pivots, and ATR(14). Always wait for opening-range / 15-min candle confirmation and size positions strictly within your risk budget.
+      </p>
+    </section>
+
+    <!-- TAB 3: OPTIONS DESK -->
+    <section id="view-options" class="view" aria-labelledby="options-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="options-heading" class="section-title">Intraday Options Desk &amp; Payoff Lab</h2>
+          <p class="section-desc">Theoretical Black-Scholes Greeks &amp; strategy payoff curves anchored to live spot and India VIX.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select class="select mono" id="opt-underlying" aria-label="Select underlying">
+            <option value="NIFTY">NIFTY 50</option>
+            <option value="BANKNIFTY">BANK NIFTY</option>
+            <option value="SENSEX">SENSEX</option>
+            <option value="RELIANCE">RELIANCE</option>
+            <option value="HDFCBANK">HDFCBANK</option>
+            <option value="INFY">INFY</option>
+            <option value="TCS">TCS</option>
+            <option value="SBIN">SBIN</option>
+          </select>
+          <select class="select" id="opt-strategy" aria-label="Select strategy">
+            <option value="long_ce">Long Call (Bullish)</option>
+            <option value="long_pe">Long Put (Bearish)</option>
+            <option value="bull_call">Bull Call Spread (Defined Risk)</option>
+            <option value="bear_put">Bear Put Spread (Defined Risk)</option>
+            <option value="iron_condor">Iron Condor (Rangebound)</option>
+            <option value="short_strangle">Short Strangle (High Risk)</option>
+          </select>
+          <button class="btn btn-sm" id="opt-reload">Recalculate</button>
+        </div>
+      </div>
+
+      <div class="callout callout-warn mb-16" id="opt-disclaimer">
+        Theoretical Black-Scholes premiums calibrated to live spot &amp; India VIX — NOT live exchange bid/ask quotes. Intraday options experience rapid Theta decay; verify live chain pricing on your broker terminal before trading.
+      </div>
+
+      <div class="grid-4 mb-16" id="opt-summary-cards"></div>
+
+      <div class="grid-2 mb-16">
+        <div class="panel">
+          <div class="sub-head">
+            <span>Strategy Configuration &amp; Risk Guardrails</span>
+            <span id="opt-risk-badge" class="tag">Checking risk...</span>
+          </div>
+          <div class="form-grid mb-16">
+            <div class="field">
+              <label for="opt-lots">Lots (Qty auto-scaled by lot size)</label>
+              <input type="number" class="input mono" id="opt-lots" value="1" min="1" max="50" />
+            </div>
+            <div class="field">
+              <label for="opt-offset">Spread / OTM Width (Strikes)</label>
+              <select class="select mono" id="opt-offset">
+                <option value="1">1 Strike</option>
+                <option value="2" selected>2 Strikes</option>
+                <option value="3">3 Strikes</option>
+                <option value="4">4 Strikes</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="opt-dte">Days to Expiry (DTE): <span id="opt-dte-val" class="mono">3.0</span>d</label>
+              <input type="range" id="opt-dte" min="0.25" max="30" step="0.25" value="3" />
+            </div>
+            <div class="field">
+              <label for="opt-iv">Implied Volatility (IV %): <span id="opt-iv-val" class="mono">14.0</span>%</label>
+              <input type="range" id="opt-iv" min="8" max="45" step="0.5" value="14" />
+            </div>
+          </div>
+
+          <div id="opt-legs-summary" class="stack" style="gap:8px;"></div>
+          <div id="opt-stats" class="mt-16"></div>
+        </div>
+
+        <div class="panel">
+          <div class="sub-head">
+            <span>Payoff Curve at Expiry (₹ P&amp;L)</span>
+            <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">Blue marker = Live Spot</span>
+          </div>
+          <div class="chart-box" id="opt-payoff-chart" style="min-height:290px;"></div>
+          <div id="opt-warnings" class="stack mt-12" style="gap:6px;"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="sub-head">
+          <span>Theoretical Option Chain (ATM ±6 Strikes)</span>
+          <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">Per-share premium · Greeks</span>
+        </div>
+        <div class="table-wrap" style="border:none;">
+          <table>
+            <thead>
+              <tr>
+                <th class="num">CE Vega</th>
+                <th class="num">CE Theta/d</th>
+                <th class="num">CE Delta</th>
+                <th class="num">CE Prem (₹)</th>
+                <th style="text-align:center;">Strike</th>
+                <th class="num">PE Prem (₹)</th>
+                <th class="num">PE Delta</th>
+                <th class="num">PE Theta/d</th>
+                <th class="num">PE Vega</th>
+              </tr>
+            </thead>
+            <tbody id="opt-chain-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: NEWS INTELLIGENCE -->
+    <section id="view-news" class="view" aria-labelledby="news-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="news-heading" class="section-title">Global &amp; Indian Market News Intelligence</h2>
+          <p class="section-desc">Live RSS aggregation across Economic Times, LiveMint, Moneycontrol, Google News India, CNBC &amp; BBC Business with keyword-transparent sentiment tags.</p>
+        </div>
+        <button class="btn btn-sm" id="btn-refresh-news">Force Refresh Feeds</button>
+      </div>
+
+      <div class="grid-4 mb-16" id="news-stats"></div>
+
+      <div class="filter-bar">
+        <input type="text" class="input" id="news-search" placeholder="Search RBI, Fed, crude, ticker..." style="min-width:250px;" />
+        <div class="chip-group" id="news-region-filters">
+          <button class="chip active" data-region="ALL">All Regions</button>
+          <button class="chip" data-region="India">India</button>
+          <button class="chip" data-region="Global">Global</button>
+        </div>
+        <div class="chip-group" id="news-sent-filters">
+          <button class="chip active" data-sent="ALL">All Sentiment</button>
+          <button class="chip" data-sent="Bullish">Bullish</button>
+          <button class="chip" data-sent="Bearish">Bearish</button>
+          <button class="chip" data-sent="Neutral">Neutral</button>
+        </div>
+      </div>
+
+      <div class="news-list" id="news-list"></div>
+    </section>
+
+    <!-- TAB 5: RISK DESK & JOURNAL -->
+    <section id="view-risk" class="view" aria-labelledby="risk-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="risk-heading" class="section-title">Risk Desk, Indian Charges &amp; Paper Journal</h2>
+          <p class="section-desc">Professional risk-first workflow: exact position sizing, NSE statutory charges/breakeven math, daily loss guardrail, and local trade journal.</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-20">
+        <div class="panel">
+          <div class="sub-head">
+            <span>Position Sizing &amp; NSE Charges Calculator</span>
+            <span class="tag tag-accent">Indicative NSE Rates</span>
+          </div>
+          <div class="form-grid mb-16">
+            <div class="field">
+              <label for="calc-segment">Segment</label>
+              <select class="select" id="calc-segment">
+                <option value="equity_intraday">Equity Intraday (MIS)</option>
+                <option value="equity_delivery">Equity Delivery (CNC)</option>
+                <option value="futures">F&amp;O Futures</option>
+                <option value="options">F&amp;O Options</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="calc-direction">Direction</label>
+              <select class="select" id="calc-direction">
+                <option value="LONG">Long (Buy First)</option>
+                <option value="SHORT">Short (Sell First)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="calc-capital">Trading Capital (₹)</label>
+              <input type="number" class="input mono" id="calc-capital" value="100000" step="5000" />
+            </div>
+            <div class="field">
+              <label for="calc-risk-pct">Max Risk per Trade (%)</label>
+              <input type="number" class="input mono" id="calc-risk-pct" value="1" min="0.1" max="10" step="0.1" />
+            </div>
+            <div class="field">
+              <label for="calc-entry">Entry Price (₹)</label>
+              <input type="number" class="input mono" id="calc-entry" value="1450" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="calc-sl">Stop-Loss Price (₹)</label>
+              <input type="number" class="input mono" id="calc-sl" value="1435" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="calc-target">Target Price (₹)</label>
+              <input type="number" class="input mono" id="calc-target" value="1480" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="calc-qty-override">Custom Qty (optional)</label>
+              <input type="number" class="input mono" id="calc-qty-override" placeholder="Auto from risk %" />
+            </div>
+          </div>
+
+          <div id="calc-results"></div>
+        </div>
+
+        <div class="stack">
+          <div class="panel">
+            <div class="sub-head">
+              <span>Daily Risk Circuit Breaker</span>
+              <span id="breaker-badge" class="tag tag-bull">Active</span>
+            </div>
+            <div id="breaker-body"></div>
+          </div>
+
+          <div class="panel">
+            <div class="sub-head">
+              <span>SEBI-Discipline Pre-Trade Checklist</span>
+              <button class="btn btn-sm" id="btn-reset-checklist" style="padding:2px 8px;font-size:11px;">Reset</button>
+            </div>
+            <div class="stack" style="gap:7px;" id="checklist-body"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="sub-head">
+          <span>Paper Trade Journal (Stored Locally)</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm btn-primary" id="btn-add-journal">+ Log Trade</button>
+            <button class="btn btn-sm" id="btn-clear-journal">Clear All</button>
+          </div>
+        </div>
+        <div class="grid-4 mb-16" id="journal-stats"></div>
+        <div class="table-wrap" style="border:none;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th class="num">Qty</th>
+                <th class="num">Entry</th>
+                <th class="num">SL</th>
+                <th class="num">Target</th>
+                <th class="num">Status / P&amp;L</th>
+                <th class="num">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="journal-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span><strong>Disclaimer:</strong> ArthaDesk is an educational quantitative research &amp; scenario-analysis tool — <strong>not</strong> a SEBI-registered Research Analyst (RA) or Investment Adviser (IA). No software can guarantee market direction. Intraday &amp; F&amp;O trading carry high risk of capital loss.</span>
+      <span class="mono" id="footer-updated">Syncing live feeds...</span>
+    </div>
+  </footer>
+
+  <!-- Stock Research Slide-Over Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer" id="stock-drawer" aria-label="Stock Research Panel">
+    <div class="drawer-head">
+      <div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <h3 id="drawer-ticker" class="mono" style="margin:0; font-size:20px;">-</h3>
+          <span id="drawer-bias" class="tag">-</span>
+        </div>
+        <div id="drawer-name" class="muted" style="font-size:12.5px; margin-top:2px;">-</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div style="text-align:right;">
+          <div id="drawer-price" class="mono" style="font-size:19px; font-weight:700;">-</div>
+          <div id="drawer-chg" class="mono" style="font-size:12px;">-</div>
+        </div>
+        <button class="icon-btn" id="drawer-close" aria-label="Close panel">Close</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- Settings & Broker Roadmap Modal -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal" role="dialog" aria-labelledby="settings-title">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 id="settings-title" style="margin:0; font-size:17px;">Desk Settings &amp; Broker Integrations</h3>
+        <button class="icon-btn" id="settings-close">Close</button>
+      </div>
+      <div class="form-grid mb-16">
+        <div class="field">
+          <label for="set-capital">Default Capital (₹)</label>
+          <input type="number" class="input mono" id="set-capital" value="100000" />
+        </div>
+        <div class="field">
+          <label for="set-risk">Max Risk / Trade (%)</label>
+          <input type="number" class="input mono" id="set-risk" value="1" step="0.1" />
+        </div>
+        <div class="field">
+          <label for="set-daily-limit">Daily Max Loss Limit (₹)</label>
+          <input type="number" class="input mono" id="set-daily-limit" value="2500" step="250" />
+        </div>
+        <div class="field">
+          <label for="set-brokerage">Flat Brokerage / Order (₹)</label>
+          <input type="number" class="input mono" id="set-brokerage" value="20" step="1" />
+        </div>
+      </div>
+      <button class="btn btn-primary mb-16" id="settings-save">Save Preferences</button>
+
+      <div class="callout">
+        <strong style="color:var(--text);">Live Broker Feed &amp; Automated Morning Brief Roadmap</strong><br />
+        Currently streaming free public market charts (Yahoo Finance) + 6 live Indian &amp; global RSS feeds.<br /><br />
+        Ready to upgrade to institutional tick-level feeds? Plug in your API key from:<br />
+        • <strong>Zerodha Kite Connect</strong> (live WebSocket quotes, margin, positions)<br />
+        • <strong>Upstox API / Dhan HQ / Angel One SmartAPI / Fyers</strong> (live option chain OI, PCR, IV)<br />
+        • <strong>Gemini / LLM Briefing Hook</strong> for deep earnings PDF &amp; conference-call summaries.<br />
+        <em>Note: Automated live order execution should strictly follow SEBI/exchange retail algo compliance rules.</em>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Log Trade Modal -->
+  <div class="modal-backdrop" id="journal-modal">
+    <div class="modal" role="dialog" aria-labelledby="j-modal-title">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 id="j-modal-title" style="margin:0; font-size:17px;">Log Paper Trade</h3>
+        <button class="icon-btn" id="journal-modal-close">Close</button>
+      </div>
+      <form id="journal-form" class="stack" style="gap:12px;">
+        <div class="form-grid">
+          <div class="field">
+            <label for="jf-symbol">Symbol</label>
+            <input type="text" class="input mono" id="jf-symbol" required placeholder="e.g. RELIANCE" />
+          </div>
+          <div class="field">
+            <label for="jf-side">Side</label>
+            <select class="select" id="jf-side">
+              <option value="LONG">LONG</option>
+              <option value="SHORT">SHORT</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="jf-qty">Quantity</label>
+            <input type="number" class="input mono" id="jf-qty" required min="1" value="50" />
+          </div>
+          <div class="field">
+            <label for="jf-entry">Entry Price (₹)</label>
+            <input type="number" class="input mono" id="jf-entry" required step="0.05" />
+          </div>
+          <div class="field">
+            <label for="jf-sl">Stop-Loss (₹)</label>
+            <input type="number" class="input mono" id="jf-sl" required step="0.05" />
+          </div>
+          <div class="field">
+            <label for="jf-target">Target (₹)</label>
+            <input type="number" class="input mono" id="jf-target" required step="0.05" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="jf-note">Setup Rationale / Checklist Note</label>
+          <input type="text" class="input" id="jf-note" placeholder="e.g. Narrow CPR breakout above PDH with IT cue" />
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="submit" class="btn btn-primary">Save to Journal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
