@@ -287,6 +287,16 @@
     const newsSum = data.news_summary || {};
 
     $("#brief-subtitle").textContent = `${session.label} · News Sentiment: ${newsSum.overall_score ?? 0} (${newsSum.bullish ?? 0} bullish / ${newsSum.bearish ?? 0} bearish headlines)`;
+    const srcBadge = $("#brief-source-badge");
+    if (srcBadge) {
+      if (data.data_source === "groww") {
+        srcBadge.className = "tag tag-bull";
+        srcBadge.textContent = "Groww Live";
+      } else {
+        srcBadge.className = "tag";
+        srcBadge.textContent = data.groww_configured ? "Public Fallback" : "Public Feed";
+      }
+    }
 
     const renderIndexPlan = (plan, title) => {
       if (!plan) return `<div class="panel"><span class="muted">${esc(title)} unavailable</span></div>`;
@@ -893,20 +903,100 @@
     // SVG Payoff Chart
     $("#opt-payoff-chart").innerHTML = renderPayoffSVG(pts, d.spot);
 
-    // Chain Table
-    $("#opt-chain-body").innerHTML = d.chain.map((r) => `
-      <tr class="${r.is_atm ? "atm-row" : ""}">
-        <td class="num mono muted">${r.ce.vega.toFixed(2)}</td>
-        <td class="num mono warn">${r.ce.theta_day.toFixed(2)}</td>
-        <td class="num mono">${r.ce.delta.toFixed(2)}</td>
-        <td class="num mono bull" style="font-weight:600;">${fmtNum(r.ce.premium)}</td>
-        <td class="strike-col">${r.strike}${r.is_atm ? ' <span class="tag tag-accent" style="font-size:9px;padding:0 4px;">ATM</span>' : ""}</td>
-        <td class="num mono bear" style="font-weight:600;">${fmtNum(r.pe.premium)}</td>
-        <td class="num mono">${r.pe.delta.toFixed(2)}</td>
-        <td class="num mono warn">${r.pe.theta_day.toFixed(2)}</td>
-        <td class="num mono muted">${r.pe.vega.toFixed(2)}</td>
-      </tr>
-    `).join("");
+    // Chain Table & Source Badge (Live Groww OI/PCR vs BS theoretical model)
+    const isGrowwLive = d.source === "groww_live";
+    const srcB = $("#opt-source-badge");
+    if (srcB) {
+      srcB.className = `tag ${isGrowwLive ? "tag-bull" : ""}`;
+      srcB.textContent = isGrowwLive ? "Groww Live Chain" : "BS Model";
+    }
+    const discEl = $("#opt-disclaimer");
+    if (discEl && d.disclaimer) discEl.textContent = d.disclaimer;
+    const titleEl = $("#opt-chain-title");
+    if (titleEl) {
+      titleEl.textContent = isGrowwLive
+        ? `Live Exchange Option Chain — OI, IV & Greeks (ATM ±6 Strikes)`
+        : `Theoretical Option Chain (ATM ±6 Strikes)`;
+    }
+
+    const oiStrip = $("#opt-oi-strip");
+    if (oiStrip) {
+      if (isGrowwLive && d.pcr !== undefined) {
+        oiStrip.style.display = "grid";
+        const pcrTone = d.pcr >= 1.15 ? "bull" : (d.pcr <= 0.75 ? "bear" : "warn");
+        const fmtOI = (n) => (Number(n || 0) >= 100000 ? `${(n / 100000).toFixed(2)}L` : Number(n || 0).toLocaleString("en-IN"));
+        oiStrip.innerHTML = `
+          <div class="panel panel-tight">
+            <div class="dim" style="font-size:11px;text-transform:uppercase;">Put-Call Ratio (PCR)</div>
+            <div class="mono ${pcrTone}" style="font-size:20px;font-weight:700;">${d.pcr.toFixed(2)}</div>
+            <div class="muted" style="font-size:11.5px;">PE OI ${fmtOI(d.total_pe_oi)} / CE OI ${fmtOI(d.total_ce_oi)}</div>
+          </div>
+          <div class="panel panel-tight">
+            <div class="dim" style="font-size:11px;text-transform:uppercase;">Max Call OI (Resistance)</div>
+            <div class="mono bear" style="font-size:20px;font-weight:700;">${fmtNum(d.max_ce_oi_strike, 0)}</div>
+            <div class="muted" style="font-size:11.5px;">Heavy call writing zone</div>
+          </div>
+          <div class="panel panel-tight">
+            <div class="dim" style="font-size:11px;text-transform:uppercase;">Max Put OI (Support)</div>
+            <div class="mono bull" style="font-size:20px;font-weight:700;">${fmtNum(d.max_pe_oi_strike, 0)}</div>
+            <div class="muted" style="font-size:11.5px;">Heavy put writing zone</div>
+          </div>
+        `;
+      } else {
+        oiStrip.style.display = "none";
+      }
+    }
+
+    const headEl = $("#opt-chain-head");
+    if (headEl) {
+      headEl.innerHTML = isGrowwLive
+        ? `<tr>
+            <th class="num">CE OI</th>
+            <th class="num">CE IV%</th>
+            <th class="num">CE Delta</th>
+            <th class="num">CE LTP (₹)</th>
+            <th style="text-align:center;">Strike</th>
+            <th class="num">PE LTP (₹)</th>
+            <th class="num">PE Delta</th>
+            <th class="num">PE IV%</th>
+            <th class="num">PE OI</th>
+          </tr>`
+        : `<tr>
+            <th class="num">CE Vega</th>
+            <th class="num">CE Theta/d</th>
+            <th class="num">CE Delta</th>
+            <th class="num">CE Prem (₹)</th>
+            <th style="text-align:center;">Strike</th>
+            <th class="num">PE Prem (₹)</th>
+            <th class="num">PE Delta</th>
+            <th class="num">PE Theta/d</th>
+            <th class="num">PE Vega</th>
+          </tr>`;
+    }
+
+    $("#opt-chain-body").innerHTML = d.chain.map((r) => isGrowwLive
+      ? `<tr class="${r.is_atm ? "atm-row" : ""}">
+          <td class="num mono muted">${Number(r.ce.oi || 0).toLocaleString("en-IN")}</td>
+          <td class="num mono warn">${Number(r.ce.iv || 0).toFixed(1)}%</td>
+          <td class="num mono">${r.ce.delta.toFixed(2)}</td>
+          <td class="num mono bull" style="font-weight:600;">${fmtNum(r.ce.premium)}</td>
+          <td class="strike-col">${r.strike}${r.is_atm ? ' <span class="tag tag-accent" style="font-size:9px;padding:0 4px;">ATM</span>' : ""}</td>
+          <td class="num mono bear" style="font-weight:600;">${fmtNum(r.pe.premium)}</td>
+          <td class="num mono">${r.pe.delta.toFixed(2)}</td>
+          <td class="num mono warn">${Number(r.pe.iv || 0).toFixed(1)}%</td>
+          <td class="num mono muted">${Number(r.pe.oi || 0).toLocaleString("en-IN")}</td>
+        </tr>`
+      : `<tr class="${r.is_atm ? "atm-row" : ""}">
+          <td class="num mono muted">${r.ce.vega.toFixed(2)}</td>
+          <td class="num mono warn">${r.ce.theta_day.toFixed(2)}</td>
+          <td class="num mono">${r.ce.delta.toFixed(2)}</td>
+          <td class="num mono bull" style="font-weight:600;">${fmtNum(r.ce.premium)}</td>
+          <td class="strike-col">${r.strike}${r.is_atm ? ' <span class="tag tag-accent" style="font-size:9px;padding:0 4px;">ATM</span>' : ""}</td>
+          <td class="num mono bear" style="font-weight:600;">${fmtNum(r.pe.premium)}</td>
+          <td class="num mono">${r.pe.delta.toFixed(2)}</td>
+          <td class="num mono warn">${r.pe.theta_day.toFixed(2)}</td>
+          <td class="num mono muted">${r.pe.vega.toFixed(2)}</td>
+        </tr>`).join("");
   }
 
   function renderPayoffSVG(pts, spot) {
@@ -1365,12 +1455,28 @@
     });
 
     // Settings modal
-    $("#btn-settings").addEventListener("click", () => {
+    $("#btn-settings").addEventListener("click", async () => {
       $("#set-capital").value = state.settings.capital;
       $("#set-risk").value = state.settings.riskPct;
       $("#set-daily-limit").value = state.settings.dailyLimit;
       $("#set-brokerage").value = state.settings.brokerageFlat;
       $("#settings-modal").classList.add("open");
+      const statusEl = $("#groww-status-text");
+      if (statusEl) {
+        statusEl.textContent = "Checking Groww API connection...";
+        try {
+          const st = await fetchJSON("/api/groww/status");
+          statusEl.className = st.live_data_ok ? "bull" : (st.configured ? "warn" : "muted");
+          statusEl.textContent = st.live_data_ok
+            ? `Connected (mode: ${st.auth_mode}) · Live NIFTY LTP ₹${fmtNum(st.nifty_ltp)} · Checked ${st.checked_at}`
+            : st.note + (st.last_error ? ` (${st.last_error_code}: ${st.last_error})` : "");
+        } catch {
+          statusEl.className = "muted";
+          statusEl.textContent = state.brief?.data_source === "groww"
+            ? "Connected — Groww Trade API live data active."
+            : "Public fallback active. Add GROWW_ACCESS_TOKEN (or GROWW_API_KEY + GROWW_API_SECRET) in environment / Vercel Settings.";
+        }
+      }
     });
     $("#settings-close").addEventListener("click", () => $("#settings-modal").classList.remove("open"));
     $("#settings-save").addEventListener("click", () => {

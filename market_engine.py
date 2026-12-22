@@ -16,8 +16,26 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+import groww_client
+
 USER_AGENT = "Mozilla/5.0"
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+
+
+def _groww_symbol_for(yf_symbol: str) -> str | None:
+    if yf_symbol == "^NSEI":
+        return "NSE_NIFTY"
+    if yf_symbol == "^NSEBANK":
+        return "NSE_BANKNIFTY"
+    if yf_symbol == "^BSESN":
+        return "BSE_SENSEX"
+    if yf_symbol == "^INDIAVIX":
+        return "NSE_INDIAVIX"
+    if yf_symbol.endswith(".NS"):
+        return f"NSE_{yf_symbol[:-3]}"
+    if yf_symbol.endswith(".BO"):
+        return f"BSE_{yf_symbol[:-3]}"
+    return None
 
 # Global, macro, and Indian benchmark definitions
 GLOBAL_MARKETS: list[dict[str, str]] = [
@@ -665,6 +683,22 @@ def get_morning_brief() -> dict[str, Any]:
             q.update({"sector": cfg["sector"], "stocks": cfg["stocks"]})
             sectors_out.append(q)
 
+    # Optional Groww Trade API live quote overlay for Indian benchmarks
+    groww_live = False
+    if groww_client.is_configured():
+        g_map = {q["symbol"]: _groww_symbol_for(q["symbol"]) for q in indices_out}
+        g_syms = [v for v in g_map.values() if v]
+        ltps = groww_client.get_batch_ltp(g_syms)
+        if ltps:
+            groww_live = True
+            for q in indices_out:
+                gs = g_map.get(q["symbol"])
+                if gs and gs in ltps and q.get("prev_close"):
+                    q["price"] = round(ltps[gs], 2)
+                    q["change"] = round(q["price"] - q["prev_close"], 2)
+                    q["change_pct"] = round((q["change"] / q["prev_close"]) * 100.0, 2)
+                    q["source"] = "groww"
+
     cue = _compute_global_cue_score(indices_out, macro_out)
 
     # Nifty & BankNifty key intraday levels for the Morning Plan card
@@ -674,6 +708,8 @@ def get_morning_brief() -> dict[str, Any]:
     payload = {
         "updated_at": dt.datetime.now(IST).strftime("%d %b %Y, %H:%M:%S IST"),
         "session": get_market_session_ist(),
+        "data_source": "groww" if groww_live else "yahoo",
+        "groww_configured": groww_client.is_configured(),
         "cue": cue,
         "indices": indices_out,
         "macro": macro_out,
@@ -712,6 +748,20 @@ def get_screener_setups(sector_scores: dict[str, float] | None = None, news_scor
                     results.append(res)
             except Exception:
                 continue
+
+    # Overlay real-time Groww batch LTP across all NSE stocks in one API call
+    if groww_client.is_configured() and results:
+        g_syms = [f"NSE_{r['ticker']}" for r in results]
+        ltps = groww_client.get_batch_ltp(g_syms)
+        for r in results:
+            key = f"NSE_{r['ticker']}"
+            if key in ltps and r.get("prev_close"):
+                r["price"] = round(ltps[key], 2)
+                r["change"] = round(r["price"] - r["prev_close"], 2)
+                r["change_pct"] = round((r["change"] / r["prev_close"]) * 100.0, 2)
+                r["price_source"] = "groww"
+            else:
+                r["price_source"] = "yahoo"
 
     results.sort(key=lambda x: abs(x["conviction"] - 50), reverse=True)
     return _cache_set("screener_list", results)
@@ -782,6 +832,7 @@ def _next_expiries(weekday: int, count: int = 3) -> list[dict[str, Any]]:
         dte = (exp_date - today).days
         if not expiries or exp_date != expiries[-1]["_d"]:
             expiries.append({
+                "iso": exp_date.strftime("%Y-%m-%d"),
                 "date": exp_date.strftime("%d %b %Y"),
                 "short": exp_date.strftime("%d %b"),
                 "dte": max(0.25, float(dte)),
@@ -796,6 +847,7 @@ def _next_expiries(weekday: int, count: int = 3) -> list[dict[str, Any]]:
 
 def build_options_chain_estimate(underlying: str = "NIFTY", dte_override: float | None = None, iv_override: float | None = None) -> dict[str, Any]:
     key = underlying.upper()
+    exchange = "BSE" if key == "SENSEX" else "NSE"
     if key in INDEX_OPTIONS_SPECS:
         spec = INDEX_OPTIONS_SPECS[key]
         sym = spec["symbol"]
@@ -811,11 +863,43 @@ def build_options_chain_estimate(underlying: str = "NIFTY", dte_override: float 
         step = 10
         expiries = _next_expiries(1, 3)
 
-    chart = _fetch_chart(sym, "1d", "1mo")
     vix_chart = _fetch_chart("^INDIAVIX", "1d", "5d")
     vix_q = _quote_summary("^INDIAVIX", vix_chart)
     base_vix = vix_q["price"] if vix_q else 14.5
 
+    # Prefer REAL live exchange Option Chain (LTP, OI, Volume, IV, Greeks, PCR) from Groww API
+    if groww_client.is_configured() and dte_override is None and iv_override is None:
+        g_chain = groww_client.get_option_chain(key, expiries[0]["iso"], exchange=exchange)
+        if g_chain:
+            spot = g_chain["underlying_ltp"]
+            iv_live = g_chain["iv_atm"] if g_chain["iv_atm"] > 0 else round(base_vix, 1)
+            daily_sigma_pct = (iv_live / 100.0) / math.sqrt(252)
+            exp_move_pts = round(spot * daily_sigma_pct, 1)
+            return {
+                "underlying": key,
+                "label": label,
+                "source": "groww_live",
+                "spot": spot,
+                "change_pct": 0.0,
+                "atm_strike": g_chain["atm_strike"],
+                "step": g_chain["step"],
+                "lot_size": lot,
+                "india_vix": round(base_vix, 2),
+                "iv_used": round(iv_live, 1),
+                "dte_days": round(expiries[0]["dte"], 2),
+                "expected_day_move_pts": exp_move_pts,
+                "expected_range": [round(spot - exp_move_pts, 1), round(spot + exp_move_pts, 1)],
+                "expiries": expiries,
+                "pcr": g_chain["pcr"],
+                "total_ce_oi": g_chain["total_ce_oi"],
+                "total_pe_oi": g_chain["total_pe_oi"],
+                "max_ce_oi_strike": g_chain["max_ce_oi_strike"],
+                "max_pe_oi_strike": g_chain["max_pe_oi_strike"],
+                "chain": g_chain["chain"],
+                "disclaimer": "Live exchange Option Chain, Open Interest, PCR & Greeks streamed from Groww Trade API. Always verify order-book depth before placing trades.",
+            }
+
+    chart = _fetch_chart(sym, "1d", "1mo")
     if not chart:
         return {"error": f"Could not fetch live spot data for {underlying}"}
 
@@ -855,6 +939,7 @@ def build_options_chain_estimate(underlying: str = "NIFTY", dte_override: float 
     return {
         "underlying": key,
         "label": label,
+        "source": "bs_model",
         "spot": round(spot, 2),
         "change_pct": spot_q["change_pct"] if spot_q else 0.0,
         "atm_strike": atm,
@@ -867,5 +952,5 @@ def build_options_chain_estimate(underlying: str = "NIFTY", dte_override: float 
         "expected_range": [round(spot - exp_move_pts, 1), round(spot + exp_move_pts, 1)],
         "expiries": expiries,
         "chain": strikes_rows,
-        "disclaimer": "Theoretical Black-Scholes premiums calibrated to live spot & India VIX — NOT live exchange bid/ask quotes. Verify exact orderbook prices with your broker before placing trades.",
+        "disclaimer": "Theoretical Black-Scholes premiums calibrated to live spot & India VIX — NOT live exchange bid/ask quotes. Connect a paid Groww Trading API Live Data token to see real OI, PCR & option premiums.",
     }

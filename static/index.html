@@ -56,7 +56,8 @@
           <h1 id="brief-heading" class="section-title">Pre-Market Morning Brief</h1>
           <p class="section-desc" id="brief-subtitle">Live global cues, macro impact translation, India VIX regime, and intraday index triggers.</p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <span class="tag" id="brief-source-badge">Public Feed</span>
           <button class="btn btn-sm" id="btn-copy-brief">Copy Brief Summary</button>
           <button class="btn btn-primary btn-sm" data-goto="screener">Open Stock Screener</button>
         </div>
@@ -215,6 +216,7 @@
       </div>
 
       <div class="grid-4 mb-16" id="opt-summary-cards"></div>
+      <div class="grid-3 mb-16" id="opt-oi-strip" style="display:none;"></div>
 
       <div class="grid-2 mb-16">
         <div class="panel">
@@ -262,12 +264,12 @@
 
       <div class="panel">
         <div class="sub-head">
-          <span>Theoretical Option Chain (ATM ±6 Strikes)</span>
-          <span class="dim" style="font-weight:400;text-transform:none;letter-spacing:0">Per-share premium · Greeks</span>
+          <span id="opt-chain-title">Option Chain (ATM ±6 Strikes)</span>
+          <span class="tag" id="opt-source-badge">BS Model</span>
         </div>
         <div class="table-wrap" style="border:none;">
           <table>
-            <thead>
+            <thead id="opt-chain-head">
               <tr>
                 <th class="num">CE Vega</th>
                 <th class="num">CE Theta/d</th>
@@ -483,14 +485,13 @@
       </div>
       <button class="btn btn-primary mb-16" id="settings-save">Save Preferences</button>
 
-      <div class="callout">
-        <strong style="color:var(--text);">Live Broker Feed &amp; Automated Morning Brief Roadmap</strong><br />
-        Currently streaming free public market charts (Yahoo Finance) + 6 live Indian &amp; global RSS feeds.<br /><br />
-        Ready to upgrade to institutional tick-level feeds? Plug in your API key from:<br />
-        • <strong>Zerodha Kite Connect</strong> (live WebSocket quotes, margin, positions)<br />
-        • <strong>Upstox API / Dhan HQ / Angel One SmartAPI / Fyers</strong> (live option chain OI, PCR, IV)<br />
-        • <strong>Gemini / LLM Briefing Hook</strong> for deep earnings PDF &amp; conference-call summaries.<br />
-        <em>Note: Automated live order execution should strictly follow SEBI/exchange retail algo compliance rules.</em>
+      <div class="callout" id="groww-status-box">
+        <strong style="color:var(--text);">Groww Trade API Integration (Read-Only Live Data)</strong><br />
+        <span id="groww-status-text" class="muted">Checking Groww API status...</span><br /><br />
+        To enable real-time NSE/BSE quotes, live Option Chain, Open Interest (OI), PCR &amp; Greeks on <strong>Vercel</strong>, add these Environment Variables in your Vercel Project Settings:<br />
+        • <code>GROWW_ACCESS_TOKEN</code> (simplest; expires daily 6:00 AM IST), <em>or</em><br />
+        • <code>GROWW_API_KEY</code> + <code>GROWW_API_SECRET</code> (auto-exchanges via SHA-256 checksum).<br /><br />
+        <em>Note: Requires Groww's paid Trading API Live Data plan (Free Trial excludes live quotes &amp; option chain). Order placement is intentionally disabled.</em>
       </div>
     </div>
   </div>

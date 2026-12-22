@@ -15,6 +15,13 @@ pip install -r requirements.txt
 ./run.sh
 ```
 
+## Optional: Live Groww Trade API Integration (Read-Only)
+Set either of the following in your local shell or **Vercel Project Settings → Environment Variables** (no order placement is implemented):
+- `GROWW_ACCESS_TOKEN` — daily access token (expires 06:00 AM IST)
+- **or** `GROWW_API_KEY` + `GROWW_API_SECRET` — auto-exchanges via SHA-256 checksum (`POST /v1/token/api/access`)
+
+When configured with a paid Groww Trading API Live Data plan, ArthaDesk automatically overlays real-time NSE/BSE quotes and displays the **live exchange Option Chain** (Open Interest, PCR, max Call/Put OI walls, real IV & Greeks). Without it (or if the token expires), it falls back cleanly to public market data + Black-Scholes modeling.
+
 ## Deploy on Vercel (from GitHub)
 1. Open [vercel.com/new](https://vercel.com/new).
 2. Import this GitHub repository.

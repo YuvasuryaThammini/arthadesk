@@ -10,13 +10,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import groww_client
 import market_engine
 import news_engine
 
 BASE_DIR = pathlib.Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
-app = FastAPI(title="ArthaDesk Indian Market Research Assistant", version="1.0.0")
+app = FastAPI(title="ArthaDesk Indian Market Research Assistant", version="1.1.0")
 
 
 class ChargesRequest(BaseModel):
@@ -30,7 +31,16 @@ class ChargesRequest(BaseModel):
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "session": market_engine.get_market_session_ist()}
+    return {
+        "ok": True,
+        "session": market_engine.get_market_session_ist(),
+        "groww_configured": groww_client.is_configured(),
+    }
+
+
+@app.get("/api/groww/status")
+def api_groww_status() -> dict[str, Any]:
+    return groww_client.get_status()
 
 
 @app.get("/api/brief")
