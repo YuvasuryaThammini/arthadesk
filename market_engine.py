@@ -159,7 +159,7 @@ def get_market_session_ist() -> dict[str, Any]:
 
 def _fetch_chart(symbol: str, interval: str = "1d", range_: str = "3mo", timeout: int = 7) -> dict[str, Any] | None:
     cache_key = f"chart:{symbol}:{interval}:{range_}"
-    cached = _cache_get(cache_key, ttl=120 if interval == "1d" else 60)
+    cached = _cache_get(cache_key, ttl=45 if interval == "1d" else 25)
     if cached is not None:
         return cached
 
@@ -180,7 +180,7 @@ def _fetch_chart(symbol: str, interval: str = "1d", range_: str = "3mo", timeout
     return stale[1] if stale else None
 
 
-def _extract_candles(chart_data: dict[str, Any]) -> list[dict[str, float | int]]:
+def _extract_candles(chart_data: dict[str, Any]) -> list[dict[str, float | int | str]]:
     timestamps = chart_data.get("timestamp") or []
     quote = (chart_data.get("indicators", {}).get("quote") or [{}])[0]
     opens = quote.get("open") or []
@@ -189,7 +189,7 @@ def _extract_candles(chart_data: dict[str, Any]) -> list[dict[str, float | int]]
     closes = quote.get("close") or []
     vols = quote.get("volume") or []
 
-    candles: list[dict[str, float | int]] = []
+    candles: list[dict[str, float | int | str]] = []
     for i, ts in enumerate(timestamps):
         c = closes[i] if i < len(closes) else None
         h = highs[i] if i < len(highs) else None
@@ -198,9 +198,11 @@ def _extract_candles(chart_data: dict[str, Any]) -> list[dict[str, float | int]]
         v = vols[i] if i < len(vols) else 0
         if None in (o, h, l, c):
             continue
+        dt_ist = dt.datetime.fromtimestamp(ts, IST)
         candles.append({
             "t": int(ts),
-            "date": dt.datetime.fromtimestamp(ts, IST).strftime("%d %b"),
+            "date": dt_ist.strftime("%d %b"),
+            "time": dt_ist.strftime("%H:%M"),
             "o": round(float(o), 2),
             "h": round(float(h), 2),
             "l": round(float(l), 2),
@@ -290,11 +292,50 @@ def _atr(candles: list[dict[str, Any]], period: int = 14) -> float:
     return sum(sample) / len(sample)
 
 
+def _fetch_intraday_profile(symbol: str) -> dict[str, Any] | None:
+    """Fetch keyless 5-minute intraday candles and compute live VWAP & 15-min ORB."""
+    chart_5m = _fetch_chart(symbol, interval="5m", range_="1d")
+    if not chart_5m:
+        return None
+    bars = _extract_candles(chart_5m)
+    if not bars:
+        return None
+
+    orb_bars = bars[:3]  # First three 5m candles = 09:15-09:30 IST
+    orb_high = round(max(float(b["h"]) for b in orb_bars), 2)
+    orb_low = round(min(float(b["l"]) for b in orb_bars), 2)
+    day_high = round(max(float(b["h"]) for b in bars), 2)
+    day_low = round(min(float(b["l"]) for b in bars), 2)
+
+    total_pv = 0.0
+    total_v = 0.0
+    for b in bars:
+        tp = (float(b["h"]) + float(b["l"]) + float(b["c"])) / 3.0
+        vol = float(b["v"] or 0)
+        if vol > 0:
+            total_pv += tp * vol
+            total_v += vol
+    vwap = round(total_pv / total_v, 2) if total_v > 0 else round(
+        sum((float(b["h"]) + float(b["l"]) + float(b["c"])) / 3.0 for b in bars) / len(bars), 2
+    )
+
+    return {
+        "intraday_candles": bars[-75:],
+        "vwap": vwap,
+        "orb_high": orb_high,
+        "orb_low": orb_low,
+        "day_high": day_high,
+        "day_low": day_low,
+        "session_date": bars[-1]["date"],
+    }
+
+
 def analyze_stock(
     symbol: str,
     meta_info: dict[str, Any] | None = None,
     sector_cue_score: float = 0.0,
     news_score: float = 0.0,
+    include_intraday: bool = False,
 ) -> dict[str, Any] | None:
     """Compute technical levels, CPR, indicators, and conditional intraday trade plans."""
     chart = _fetch_chart(symbol, interval="1d", range_="3mo")
@@ -438,6 +479,8 @@ def analyze_stock(
     sector = (meta_info or {}).get("sector") or "Equity"
     lot = int((meta_info or {}).get("lot") or 1)
 
+    intraday = _fetch_intraday_profile(symbol) if include_intraday else None
+
     return {
         "symbol": symbol,
         "ticker": ticker,
@@ -504,6 +547,7 @@ def analyze_stock(
         },
         "notes": notes,
         "candles": candles[-35:],
+        "intraday": intraday,
     }
 
 
@@ -641,7 +685,7 @@ def _compute_global_cue_score(indices: list[dict[str, Any]], macro: list[dict[st
 
 def get_morning_brief() -> dict[str, Any]:
     """Fetch all global, macro, and sector benchmarks for the daily morning dashboard."""
-    cached = _cache_get("morning_brief", ttl=60)
+    cached = _cache_get("morning_brief", ttl=25)
     if cached:
         cached["session"] = get_market_session_ist()
         return cached

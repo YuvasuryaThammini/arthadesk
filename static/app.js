@@ -636,8 +636,26 @@
         </div>`;
       }).join("");
 
+      const hasIntra = Boolean(data.intraday && data.intraday.intraday_candles && data.intraday.intraday_candles.length >= 2);
+      const chartMode = hasIntra ? "intraday" : "daily";
+
       $("#drawer-body").innerHTML = `
-        <div class="chart-box">${renderCandlesSVG(data)}</div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <div class="chip-group" id="drawer-chart-tabs">
+              <button class="chip ${chartMode === "intraday" ? "active" : ""}" data-cmode="intraday" id="btn-cmode-intra">5m Intraday (VWAP + ORB)</button>
+              <button class="chip ${chartMode === "daily" ? "active" : ""}" data-cmode="daily" id="btn-cmode-daily">Daily 35d</button>
+            </div>
+            <div id="drawer-intra-pills" style="display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px;">
+              ${hasIntra ? `
+                <span class="tag tag-accent mono">VWAP ${fmtNum(data.intraday.vwap)}</span>
+                <span class="tag tag-bull mono">ORB H ${fmtNum(data.intraday.orb_high)}</span>
+                <span class="tag tag-bear mono">ORB L ${fmtNum(data.intraday.orb_low)}</span>
+              ` : `<span class="dim">Loading 5m intraday...</span>`}
+            </div>
+          </div>
+          <div class="chart-box" id="drawer-chart-box">${renderCandlesSVG(data, chartMode)}</div>
+        </div>
 
         <div class="grid-2" style="gap:10px;">
           <div class="panel panel-tight">
@@ -701,6 +719,48 @@
           <button class="btn" id="drawer-open-options">View Options</button>
         </div>
       `;
+
+      const wireChartTabs = (stockObj) => {
+        $$("#drawer-chart-tabs .chip").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            $$("#drawer-chart-tabs .chip").forEach((x) => x.classList.remove("active"));
+            btn.classList.add("active");
+            $("#drawer-chart-box").innerHTML = renderCandlesSVG(stockObj, btn.dataset.cmode);
+          });
+        });
+      };
+      wireChartTabs(data);
+
+      // If opened from pre-hydrated screener list, fetch 5m intraday candles + VWAP + ORB cleanly
+      if (!hasIntra) {
+        fetchJSON(`/api/stock/${encodeURIComponent(data.ticker)}`)
+          .then((fresh) => {
+            if (!state.activeStock || state.activeStock.ticker !== data.ticker) return;
+            if (fresh.intraday && fresh.intraday.intraday_candles?.length >= 2) {
+              data.intraday = fresh.intraday;
+              state.activeStock = data;
+              const pills = $("#drawer-intra-pills");
+              if (pills) {
+                pills.innerHTML = `
+                  <span class="tag tag-accent mono">VWAP ${fmtNum(fresh.intraday.vwap)}</span>
+                  <span class="tag tag-bull mono">ORB H ${fmtNum(fresh.intraday.orb_high)}</span>
+                  <span class="tag tag-bear mono">ORB L ${fmtNum(fresh.intraday.orb_low)}</span>
+                `;
+              }
+              $("#btn-cmode-intra")?.classList.add("active");
+              $("#btn-cmode-daily")?.classList.remove("active");
+              $("#drawer-chart-box").innerHTML = renderCandlesSVG(data, "intraday");
+              wireChartTabs(data);
+            } else {
+              const pills = $("#drawer-intra-pills");
+              if (pills) pills.innerHTML = `<span class="dim">Daily view (no 5m bars yet)</span>`;
+            }
+          })
+          .catch(() => {
+            const pills = $("#drawer-intra-pills");
+            if (pills) pills.innerHTML = `<span class="dim">Daily 35d view</span>`;
+          });
+      }
 
       $("#drawer-use-long").addEventListener("click", () => sendToRiskCalc(data, "LONG"));
       $("#drawer-use-short").addEventListener("click", () => sendToRiskCalc(data, "SHORT"));
@@ -1532,9 +1592,28 @@
       }
     });
 
-    // Initial load + gentle 2-min auto-refresh of morning tape
+    // Live 30s auto-refresh toggle
+    let livePollEnabled = true;
+    const liveBtn = $("#btn-live-poll");
+    const syncLiveBtn = () => {
+      if (!liveBtn) return;
+      liveBtn.textContent = livePollEnabled ? "Live 30s: ON" : "Live 30s: OFF";
+      liveBtn.style.color = livePollEnabled ? "var(--bull)" : "var(--text-muted)";
+    };
+    syncLiveBtn();
+    if (liveBtn) {
+      liveBtn.addEventListener("click", () => {
+        livePollEnabled = !livePollEnabled;
+        syncLiveBtn();
+        toast(livePollEnabled ? "30s live auto-refresh enabled" : "Live auto-refresh paused");
+      });
+    }
+
+    // Initial load + 30-second live auto-refresh when enabled
     loadBrief(false);
-    setInterval(() => loadBrief(false), 120000);
+    setInterval(() => {
+      if (livePollEnabled && !document.hidden) loadBrief(false);
+    }, 30000);
   }
 
   init();

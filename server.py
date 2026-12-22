@@ -5,7 +5,7 @@ from __future__ import annotations
 import pathlib
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -44,7 +44,9 @@ def api_groww_status() -> dict[str, Any]:
 
 
 @app.get("/api/brief")
-def api_brief() -> dict[str, Any]:
+def api_brief(response: Response) -> dict[str, Any]:
+    if response is not None:
+        response.headers["Cache-Control"] = "public, s-maxage=20, stale-while-revalidate=40"
     brief = market_engine.get_morning_brief()
     news = news_engine.get_market_news()
     brief["news_summary"] = news["sentiment_summary"]
@@ -66,12 +68,16 @@ def api_brief() -> dict[str, Any]:
 
 
 @app.get("/api/news")
-def api_news(force: bool = Query(default=False)) -> dict[str, Any]:
+def api_news(response: Response, force: bool = Query(default=False)) -> dict[str, Any]:
+    if response is not None:
+        response.headers["Cache-Control"] = "no-store" if force else "public, s-maxage=60, stale-while-revalidate=120"
     return news_engine.get_market_news(force=force)
 
 
 @app.get("/api/screener")
-def api_screener() -> dict[str, Any]:
+def api_screener(response: Response) -> dict[str, Any]:
+    if response is not None:
+        response.headers["Cache-Control"] = "public, s-maxage=20, stale-while-revalidate=40"
     brief = market_engine.get_morning_brief()
     news = news_engine.get_market_news()
 
@@ -96,7 +102,9 @@ def api_screener() -> dict[str, Any]:
 
 
 @app.get("/api/stock/{symbol}")
-def api_stock(symbol: str) -> dict[str, Any]:
+def api_stock(symbol: str, response: Response) -> dict[str, Any]:
+    if response is not None:
+        response.headers["Cache-Control"] = "public, s-maxage=20, stale-while-revalidate=40"
     raw = symbol.strip().upper()
     if not raw:
         raise HTTPException(status_code=400, detail="Symbol required")
@@ -118,6 +126,7 @@ def api_stock(symbol: str) -> dict[str, Any]:
         yf_sym,
         meta_info=matched_meta,
         news_score=news.get("ticker_scores", {}).get(ticker_key, 0.0),
+        include_intraday=True,
     )
     if not data:
         raise HTTPException(status_code=404, detail=f"Could not fetch NSE/BSE data for '{raw}'. Verify the ticker symbol.")
@@ -132,10 +141,13 @@ def api_stock(symbol: str) -> dict[str, Any]:
 
 @app.get("/api/options")
 def api_options(
+    response: Response,
     underlying: str = Query(default="NIFTY"),
     dte: float | None = Query(default=None),
     iv: float | None = Query(default=None),
 ) -> dict[str, Any]:
+    if response is not None:
+        response.headers["Cache-Control"] = "public, s-maxage=20, stale-while-revalidate=40"
     res = market_engine.build_options_chain_estimate(underlying=underlying, dte_override=dte, iv_override=iv)
     if "error" in res:
         raise HTTPException(status_code=404, detail=res["error"])
