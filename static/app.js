@@ -279,123 +279,69 @@
     $("#ticker-strip").innerHTML = items.join("");
   }
 
-  // Plain-English Home View: Today's Intraday Trade Signals
+  // Ultra-Simple Home View: Pure Live Buy / Sell & Exit Numbers
   function renderSimpleSignals(data) {
-    if (!data || !$("#simple-market-banner")) return;
-    const cue = data.cue || {};
-    const newsSum = data.news_summary || {};
-    const session = data.session || {};
-    const toneCls = cue.tone === "bullish" ? "bull" : (cue.tone === "bearish" ? "bear" : "warn");
-    const marketMood = cue.tone === "bullish"
-      ? "Global & US markets are supportive — look for BUY setups above key triggers."
-      : (cue.tone === "bearish"
-          ? "Global & macro cues are weak — stay cautious or trade SELL setups below support."
-          : "Global markets are mixed — wait for 9:30 AM breakout levels before entering.");
-
-    $("#simple-market-banner").innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-        <div>
-          <div class="dim" style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;">
-            ${esc(session.label || "NSE Session")} · ${esc(session.ist_time || "")}
-          </div>
-          <div style="font-size:17px;font-weight:700;margin-top:4px;" class="${toneCls}">
-            Market Mood: ${esc(cue.opening_bias || "Mixed")} (Global Score ${cue.score > 0 ? "+" : ""}${cue.score ?? 0})
-          </div>
-          <div class="muted" style="font-size:13px;margin-top:3px;">${esc(marketMood)}</div>
-        </div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <div class="panel panel-tight" style="background:var(--bg-elev);min-width:130px;">
-            <div class="dim" style="font-size:10.5px;">INDIA VIX (FEAR)</div>
-            <div class="mono" style="font-size:17px;font-weight:700;">${Number(cue.india_vix || 14).toFixed(2)}</div>
-          </div>
-          <div class="panel panel-tight" style="background:var(--bg-elev);min-width:155px;">
-            <div class="dim" style="font-size:10.5px;">NEWS SENTIMENT</div>
-            <div class="mono ${(newsSum.overall_score || 0) >= 0 ? "bull" : "bear"}" style="font-size:17px;font-weight:700;">
-              ${newsSum.bullish ?? 0} Up / ${newsSum.bearish ?? 0} Down
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+    if (!data || !$("#simple-index-cards")) return;
 
     const buildIndexCard = (plan, title, sym) => {
       if (!plan) return `<div class="panel muted">${esc(title)} loading...</div>`;
-      const isBull = plan.bias.includes("Bull");
-      const isBear = plan.bias.includes("Bear");
-      const dirLabel = isBull ? "LIKELY UP (BUY)" : (isBear ? "LIKELY DOWN (SELL)" : "WAIT FOR BREAKOUT");
-      const dirCls = isBull ? "tag-bull" : (isBear ? "tag-bear" : "tag-warn");
-      const activePlan = isBear ? plan.bear_plan : plan.bull_plan;
-      const entryLbl = isBear ? "Sell Below" : "Invest / Buy Above";
-      const reason = isBear
-        ? `Index is below key average structure. Consider downside trade only if it breaks below ${fmtNum(plan.bear_plan.entry, 0)}, targeting ${fmtNum(plan.bear_plan.t1, 0)}.`
-        : `Wait for a firm 15-min candle above ${fmtNum(plan.bull_plan.entry, 0)} to enter, targeting ${fmtNum(plan.bull_plan.t1, 0)} with stop-loss at ${fmtNum(plan.bull_plan.sl, 0)}.`;
+      const isUp = plan.conviction >= 50;
+      const dirLabel = isUp ? "BUY (UP)" : "SELL (DOWN)";
+      const dirCls = isUp ? "tag-bull" : "tag-bear";
+      const activePlan = isUp ? plan.bull_plan : plan.bear_plan;
+      const entryLbl = isUp ? "Buy at" : "Sell at";
 
       return `<div class="signal-card" data-open-stock="${esc(plan.ticker)}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
           <div>
-            <div class="dim" style="font-size:11px;font-weight:600;text-transform:uppercase;">${esc(title)}</div>
-            <div style="display:flex;align-items:baseline;gap:10px;margin-top:3px;">
+            <div class="dim" style="font-size:11.5px;font-weight:600;text-transform:uppercase;">${esc(title)}</div>
+            <div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;">
               <span class="mono" style="font-size:24px;font-weight:700;" data-live-price="${esc(sym)}">${fmtNum(plan.price, 1)}</span>
               <span class="mono ${chgClass(plan.change_pct)}" style="font-size:13px;font-weight:600;" data-live-chg="${esc(sym)}">${fmtPct(plan.change_pct)}</span>
             </div>
           </div>
-          <span class="tag ${dirCls}">${dirLabel}</span>
+          <span class="tag ${dirCls}" style="font-size:13px;padding:5px 12px;">${dirLabel}</span>
         </div>
         <div class="signal-levels">
           <div>
             <div class="sig-lvl-label">${entryLbl}</div>
-            <div class="sig-lvl-val ${isBear ? "bear" : "bull"}">${fmtNum(activePlan.entry, 0)}</div>
+            <div class="sig-lvl-val ${isUp ? "bull" : "bear"}">${fmtNum(activePlan.entry, 0)}</div>
           </div>
           <div>
-            <div class="sig-lvl-label">Exit / Target</div>
+            <div class="sig-lvl-label">Exit at</div>
             <div class="sig-lvl-val">${fmtNum(activePlan.t1, 0)}</div>
           </div>
           <div>
-            <div class="sig-lvl-label">Stop-Loss</div>
+            <div class="sig-lvl-label">Stop Loss</div>
             <div class="sig-lvl-val warn">${fmtNum(activePlan.sl, 0)}</div>
           </div>
         </div>
-        <div class="muted" style="font-size:12.5px;line-height:1.45;">${esc(reason)}</div>
       </div>`;
     };
 
     $("#simple-index-cards").innerHTML =
-      buildIndexCard(data.nifty_plan, "NIFTY 50 Today", "^NSEI") +
-      buildIndexCard(data.banknifty_plan, "BANK NIFTY Today", "^NSEBANK");
+      buildIndexCard(data.nifty_plan, "NIFTY 50", "^NSEI") +
+      buildIndexCard(data.banknifty_plan, "BANK NIFTY", "^NSEBANK");
 
-    // Top Stock Ideas Today (mix strongest setups + news-active names like Tata Motors/Reliance)
     const allStocks = state.screener || [];
-    const newsTickers = new Set();
-    ((state.news && state.news.articles) || []).forEach((a) => (a.tickers || []).forEach((t) => newsTickers.add(t)));
-
-    const prioritized = allStocks.slice().sort((a, b) => {
-      const aScore = Math.abs(a.conviction - 50) + (newsTickers.has(a.ticker) ? 14 : 0);
-      const bScore = Math.abs(b.conviction - 50) + (newsTickers.has(b.ticker) ? 14 : 0);
-      return bScore - aScore;
-    }).slice(0, 6);
+    const prioritized = allStocks.slice().sort((a, b) => Math.abs(b.conviction - 50) - Math.abs(a.conviction - 50)).slice(0, 6);
 
     if (!prioritized.length) {
-      $("#simple-stock-cards").innerHTML = `<div class="panel muted">Loading stock signals...</div>`;
+      $("#simple-stock-cards").innerHTML = `<div class="panel muted">Loading stock calls...</div>`;
       return;
     }
 
     $("#simple-stock-cards").innerHTML = prioritized.map((s) => {
-      const isBull = s.bias.includes("Bull");
-      const isBear = s.bias.includes("Bear");
-      const dirText = isBull ? "BUY CALL" : (isBear ? "SELL CALL" : "WAIT");
-      const dirCls = isBull ? "tag-bull" : (isBear ? "tag-bear" : "tag-warn");
-      const plan = isBear ? s.bear_plan : s.bull_plan;
-      const entryText = isBear ? "Sell Below" : "Buy Above";
-      const hasNews = newsTickers.has(s.ticker);
-      const why = (s.notes && s.notes[0]) ? s.notes[0] : "Technical pivot setup ready.";
+      const isUp = s.conviction >= 50;
+      const dirText = isUp ? "BUY (UP)" : "SELL (DOWN)";
+      const dirCls = isUp ? "tag-bull" : "tag-bear";
+      const plan = isUp ? s.bull_plan : s.bear_plan;
+      const entryText = isUp ? "Buy at" : "Sell at";
 
       return `<div class="signal-card" data-open-stock="${esc(s.ticker)}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <strong class="mono" style="font-size:15px;">${esc(s.ticker)}</strong>
-              ${hasNews ? `<span class="tag tag-accent" style="font-size:10px;padding:1px 6px;">IN NEWS</span>` : ""}
-            </div>
+            <strong class="mono" style="font-size:15.5px;">${esc(s.ticker)}</strong>
             <div class="dim" style="font-size:11.5px;">${esc(s.name)}</div>
           </div>
           <div style="text-align:right;">
@@ -404,27 +350,24 @@
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span class="tag ${dirCls}">${dirText}</span>
-          <span class="mono muted" style="font-size:11.5px;">Confidence ${s.conviction}%</span>
+        <div style="display:flex;justify-content:flex-start;">
+          <span class="tag ${dirCls}" style="font-size:12px;padding:3px 10px;">${dirText}</span>
         </div>
 
         <div class="signal-levels">
           <div>
             <div class="sig-lvl-label">${entryText}</div>
-            <div class="sig-lvl-val ${isBear ? "bear" : "bull"}">${fmtINR(plan.entry)}</div>
+            <div class="sig-lvl-val ${isUp ? "bull" : "bear"}">${fmtINR(plan.entry)}</div>
           </div>
           <div>
-            <div class="sig-lvl-label">Target</div>
+            <div class="sig-lvl-label">Exit at</div>
             <div class="sig-lvl-val">${fmtINR(plan.t1)}</div>
           </div>
           <div>
-            <div class="sig-lvl-label">Stop-Loss</div>
+            <div class="sig-lvl-label">Stop Loss</div>
             <div class="sig-lvl-val warn">${fmtINR(plan.sl)}</div>
           </div>
         </div>
-
-        <div class="muted" style="font-size:12px;line-height:1.4;">${esc(why)}</div>
       </div>`;
     }).join("");
 

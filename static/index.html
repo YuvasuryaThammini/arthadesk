@@ -54,32 +54,30 @@
     <section id="view-simple" class="view active" aria-labelledby="simple-heading">
       <div class="section-head">
         <div>
-          <h1 id="simple-heading" class="section-title">Live Intraday Calls (9:15 AM – 3:30 PM IST)</h1>
-          <p class="section-desc" id="simple-subtitle">Clear Buy/Sell levels from global markets, Indian news, and live charts.</p>
+          <h1 id="simple-heading" class="section-title">Today's Live Calls</h1>
+          <p class="section-desc">9:15 AM – 3:30 PM IST · Buy / Sell &amp; Exit prices</p>
         </div>
-        <form id="simple-search-form" style="display:flex; gap:8px; flex-wrap:wrap;">
-          <input type="text" class="input" id="simple-search-input" placeholder="Search Tata Motors, Reliance, Nifty..." style="width:270px;" />
-          <button type="submit" class="btn btn-primary btn-sm">Check Stock</button>
-        </form>
-      </div>
-
-      <div class="panel panel-tight mb-16" id="simple-market-banner">
-        <div class="skeleton" style="min-height:54px;"></div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <span class="live-pill" id="simple-stream-badge"><span class="live-dot"></span> Live</span>
+          <form id="simple-search-form" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" class="input" id="simple-search-input" placeholder="Search Tata Motors, Reliance, Nifty..." style="width:250px;" />
+            <button type="submit" class="btn btn-primary btn-sm">Check</button>
+          </form>
+        </div>
       </div>
 
       <div class="grid-2 mb-16" id="simple-index-cards">
-        <div class="panel skeleton" style="min-height:155px;"></div>
-        <div class="panel skeleton" style="min-height:155px;"></div>
+        <div class="panel skeleton" style="min-height:130px;"></div>
+        <div class="panel skeleton" style="min-height:130px;"></div>
       </div>
 
       <div class="sub-head">
-        <span>Today's Top 6 Intraday Calls (Click any card for Live 5m Chart)</span>
-        <span class="live-pill" id="simple-stream-badge"><span class="live-dot"></span> Live Stream</span>
+        <span>Intraday Stock Calls</span>
       </div>
       <div class="signals-grid" id="simple-stock-cards">
-        <div class="panel skeleton" style="min-height:165px;"></div>
-        <div class="panel skeleton" style="min-height:165px;"></div>
-        <div class="panel skeleton" style="min-height:165px;"></div>
+        <div class="panel skeleton" style="min-height:135px;"></div>
+        <div class="panel skeleton" style="min-height:135px;"></div>
+        <div class="panel skeleton" style="min-height:135px;"></div>
       </div>
     </section>
 
