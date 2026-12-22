@@ -767,11 +767,23 @@
     $("#drawer-body").innerHTML = `<div class="skeleton" style="height:220px;"></div><div class="skeleton" style="height:120px;"></div>`;
 
     try {
-      const upperKey = symbolOrTicker.trim().toUpperCase().replace(".NS", "").replace(".BO", "");
-      let data = state.screener.find((x) => x.ticker === upperKey);
+      const rawUpper = symbolOrTicker.trim().toUpperCase().replace(".NS", "").replace(".BO", "");
+      const aliasMap = {
+        "TATA MOTORS": "TMPV", "TATAMOTORS": "TMPV", "TATA MOTOR": "TMPV",
+        "SBI": "SBIN", "STATE BANK": "SBIN", "HDFC": "HDFCBANK", "ICICI": "ICICIBANK",
+        "AIRTEL": "BHARTIARTL", "INFOSYS": "INFY", "HUL": "HINDUNILVR", "L&T": "LT",
+        "RIL": "RELIANCE", "ZOMATO": "ETERNAL", "NIFTY 50": "NIFTY", "NIFTY50": "NIFTY",
+        "BANK NIFTY": "BANKNIFTY", "NIFTYBANK": "BANKNIFTY",
+      };
+      const upperKey = aliasMap[rawUpper] || rawUpper;
+      let data = null;
+      if (upperKey === "NIFTY" && state.brief?.nifty_plan) data = state.brief.nifty_plan;
+      else if (upperKey === "BANKNIFTY" && state.brief?.banknifty_plan) data = state.brief.banknifty_plan;
+      else data = state.screener.find((x) => x.ticker === upperKey || x.name.toUpperCase().includes(rawUpper));
+
       if (data) {
         const rel = ((state.news && state.news.articles) || []).filter(
-          (a) => (a.tickers || []).includes(upperKey) || (a.title || "").toLowerCase().includes(upperKey.toLowerCase())
+          (a) => (a.tickers || []).includes(data.ticker) || (a.title || "").toLowerCase().includes(data.ticker.toLowerCase())
         ).slice(0, 6);
         data = { ...data, related_news: rel };
       } else {
