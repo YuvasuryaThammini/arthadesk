@@ -1,4 +1,4 @@
-# ArthaDesk — Indian Market Pre-Market & Intraday Research Assistant
+# Mana Stocks Predictor — Indian Market Live Calls & Research Assistant
 
 A real-time Indian market research desk built with **FastAPI** and vanilla HTML/CSS/JS, ready for zero-configuration deployment on **Vercel**.
 

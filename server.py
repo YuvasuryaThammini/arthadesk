@@ -20,7 +20,7 @@ import news_engine
 BASE_DIR = pathlib.Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
-app = FastAPI(title="ArthaDesk Indian Market Research Assistant", version="1.1.0")
+app = FastAPI(title="Mana Stocks Predictor — Indian Market Live Calls", version="1.2.0")
 
 
 class ChargesRequest(BaseModel):

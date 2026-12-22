@@ -106,6 +106,15 @@ button, input, select, textarea {
   flex-shrink: 0;
 }
 
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
 .brand-mark {
   width: 30px;
   height: 30px;

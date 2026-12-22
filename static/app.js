@@ -1538,7 +1538,7 @@
     if (!state.brief) return;
     const b = state.brief;
     const lines = [
-      `ArthaDesk Morning Brief — ${b.session.ist_time}`,
+      `Mana Stocks Predictor Morning Brief — ${b.session.ist_time}`,
       `Opening Cue: ${b.cue.opening_bias} (Score ${b.cue.score > 0 ? "+" : ""}${b.cue.score}/100 | Est. ${b.cue.estimated_gap})`,
       `India VIX: ${b.cue.india_vix.toFixed(2)} — ${b.cue.vix_regime}`,
       "",
